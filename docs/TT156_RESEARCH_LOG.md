@@ -18,8 +18,10 @@ Data home: `research_data/TT-156/` (per-day `events.jsonl` ledger,
   down-flip). First 30 min is churn; 13:00+ entries lack time to complete.
 - **Exits (either-flip):** close an incomplete vertical on the FIRST flip from
   *either* family — kalman or hull. The hull flip is a deliberate kill-switch
-  backstop for errant/wrong-direction spreads. No stop-loss, ever: every stop
-  level tested made results worse; the flip exit is the stop.
+  backstop for errant/wrong-direction spreads. No stop-loss on the primary
+  arms: the flip exit is the stop. A stop at one candle ATR against the
+  entry is tracked beside the primary since 2026-12-03 (see the tracked
+  stop arm below and the 2026-12-02 finding).
 - **Completion:** when total credit ≥ width, buy the counter vertical —
   lossless iron fly; hold tents to settlement. Forced close of
   incomplete verticals at 15:45.
@@ -45,6 +47,14 @@ Data home: `research_data/TT-156/` (per-day `events.jsonl` ledger,
   that seals without flipping exposes a false start that leaves at the
   first scratch or 30 minutes after that seal. Confirmed launches trade
   under production rules. See the 2026-09-10 finding.
+- **Tracked stop arm (since 2026-12-03, TT-200):** `w25_5m_m0_kal_atr1`
+  is the primary 25-wide arm with one extra exit: the open spread is bought
+  back at the first 15-second snapshot where spot sits one candle ATR
+  against the entry spot (reason `atr_stop`). The ATR is the 14-bar average
+  true range of sealed regular-hours 5m bars, read at the entry and fixed
+  for the life of the spread. Completion is checked first, so a butterfly is
+  never stopped. Same entries, same flip exits, same completion as the
+  primary. See the 2026-12-02 finding.
 - **End-of-day fly — mandatory every session (decision 2026-09-03; arms
   added 2026-08-31):** a defined-debit long ATM 25-wide butterfly bought in
   the 14:00 ET window, held to settlement — long the afternoon pin, max
@@ -135,6 +145,82 @@ above; the fill-persistence arms (`_p2`/`_p4`) accumulate the live bound.
   and the early-fly conversion *are* the stop.
 
 ## Findings log
+
+### 2026-12-02 — A stop at one candle ATR against the entry adds a little on the recorded sessions; tighter stops cut off butterflies; a tracked arm goes live (TT-200)
+
+**Question.** Close the open spread once SPX has moved a set multiple of
+the 5-minute candle ATR against the entry: does that filter the losers?
+ATR is the 14-bar average true range of sealed regular-hours 5m bars at
+the entry signal (median 7.6 points over the period). Judged on the
+recorded sessions only (real 15-second option quotes), June 11 to
+December 2, 2026, one contract, all costs in. The half session on
+November 27 is left out.
+
+**Result, by stop distance.** Research replay of the 25-wide Kalman spread
+(kalman flips in and out, no hull backstop), 108 sessions, 450 trades. Each
+row adds up: the no-stop P&L plus the two change columns.
+
+| Stop distance | Change on spreads that closed at a gain or loss | Butterflies stopped out (of 75) | Change on butterflies | P&L |
+|---|---|---|---|---|
+| No stop | $0 | 0 | $0 | $18,974 |
+| 0.1 ATR | $22,670 | 48 | -$40,038 | $1,605 |
+| 0.3 ATR | $16,203 | 33 | -$30,208 | $4,968 |
+| 0.5 ATR | $13,687 | 20 | -$14,251 | $18,410 |
+| 0.7 ATR | $9,025 | 10 | -$5,255 | $22,743 |
+| 1.0 ATR | $4,150 | 3 | -$597 | $22,527 |
+| 1.5 ATR | $1,892 | 1 | -$378 | $20,488 |
+| 2.0 ATR | $610 | 0 | $0 | $19,584 |
+
+- **The stop does find the losers.** At 1 ATR, 152 of the 162 stopped
+  trades would have closed at a loss anyway. Losing trades reach a median
+  1.09 ATR against at their worst point; butterflies and gains 0.27 to 0.33.
+- **It saves little on each.** At 1 ATR the spread is already down about
+  $266 and holding to the flip exit costs about $22 more.
+- **Tight stops work on ordinary spreads and fail on butterflies.** On
+  spreads that never become butterflies, the tighter the stop the more it
+  adds. Butterflies dip before they run (one in ten goes past 0.8 ATR
+  against first), so anything tighter than about 0.5 ATR removes more
+  butterfly dollars than it saves.
+- **0.6 to 1.0 ATR is one flat zone** ($19,379 to $22,745); the wobble
+  inside it is a handful of butterflies. Waiting for a 5m bar to close
+  beyond the stop instead of acting on the 15-second touch did no better
+  ($15,929 to $20,114 from 0.5 to 2 ATR).
+- **How sure.** The 1 ATR gain is $3,553 with a 95% session-bootstrap range
+  of about $0 to $7,000. It is better in 5 of 7 months and September
+  carries the largest part. Measuring ATR over 7 bars instead of 14 gives
+  $18,671, below no stop. Choosing the distance from earlier sessions only
+  gave $9,229 against $9,563 with no stop. The stop does not turn a losing
+  month into a winning one: butterflies still decide the month.
+
+**The same arm through the package engine and simulator** (production
+rules, so the hull backstop exit is in; 109 sessions, 447 trades):
+
+| Arm | P&L | June 11 to August 28 | August 31 to December 2 | Deepest drawdown |
+|---|---|---|---|---|
+| `w25_5m_m0_kal` (primary) | $22,382 | $18,312 | $4,070 | -$9,630 |
+| `w25_5m_m0_kal_atr1` (1 ATR stop) | $25,401 | $18,446 | $6,954 | -$7,111 |
+
+145 trades stopped; under the primary rule 136 of them closed at a loss or
+scratch, 6 at a gain, and 3 became butterflies that settled for about
+nothing. Entries are identical on all 109 sessions. Better on 50 sessions,
+worse on 29, unchanged on 30.
+
+**Also checked and left out** (same sessions): skipping the last session of
+each month moves no-stop $18,974 to $20,520 and adds only $347 once the
+stop is on; capping signals per session gives up profit (first 3 only
+$14,442); cutting month-end sessions off after 3 signals is worse (-$3,332
+against -$1,548) because two of the six month-end butterflies came on the
+4th signal. None of these is layered on.
+
+**Older history is not the rubric.** On twelve years of price-only history
+the stop does not help, but the user's standard is the regime we have
+recorded data for (2026-12-02: "Nothing stays true that long"). The arm is
+scored on new sessions from here.
+
+**Decision.** Primary rule unchanged. `w25_5m_m0_kal_atr1` is tracked
+beside it from the 2026-12-03 session; the daily report carries it as one
+line with its stop count. Research rigs and outputs:
+`research_data/TT-156/strategy_review_20261123/atr_stop_20261202/`.
 
 ### 2026-09-15 — The hull either-exit challenged, removed, and reinstated on P&L; clipping winners is where it earns its keep (TT-194)
 
