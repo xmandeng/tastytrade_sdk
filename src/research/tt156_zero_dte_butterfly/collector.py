@@ -274,7 +274,13 @@ class DayCollector:
                 )
                 regime_state = regime.rolling_state(self.spot_path, self.day_atr)
                 self.simulator.on_snapshot(
-                    cycle_start, spot, quotes, signals, gate_ctx, regime_state
+                    cycle_start,
+                    spot,
+                    quotes,
+                    signals,
+                    gate_ctx,
+                    regime_state,
+                    self.signal_engine.candle_atr(),
                 )
                 self.pinfly.on_snapshot(cycle_start, spot, quotes)
                 self.cycles += 1

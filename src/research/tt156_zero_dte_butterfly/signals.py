@@ -19,6 +19,7 @@ published by the already-running subscribe service.
 
 import logging
 import threading
+from collections import deque
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -40,6 +41,8 @@ from research.tt156_zero_dte_butterfly.config import (
     HULL_ENTRY_START,
     KALMAN_Q_OVER_R,
     KALMAN_WARMUP_DAYS,
+    MARKET_CLOSE,
+    MARKET_OPEN,
     SYMBOL,
 )
 from research.tt156_zero_dte_butterfly.gate import flip_eta
@@ -48,6 +51,8 @@ logger = logging.getLogger(__name__)
 
 INTERVALS = ("m", "5m")
 HULL_CANDLE_CAP = 500
+# Bars in the candle ATR that sizes the tracked stop arm.
+ATR_BARS = 14
 
 
 def is_transaction_marker(event: CandleEvent) -> bool:
@@ -289,6 +294,11 @@ class SealedBarSignalEngine:
         # its one crossing trigger, and the trigger awaiting its seal.
         self.provisional_bar: datetime | None = None
         self.provisional_pending: tuple[datetime, str] | None = None
+        # Candle ATR: true ranges of the latest sealed regular-hours bars,
+        # carried across warmup + live like the Kalman state.
+        self.true_ranges: deque[float] = deque(maxlen=ATR_BARS)
+        self.atr_last_time: datetime | None = None
+        self.atr_prior_close: float | None = None
         # collector reads len(signal_engine.engine.signals) for health counts
         self.engine = SimpleNamespace(signals=[])
 
@@ -411,6 +421,7 @@ class SealedBarSignalEngine:
         if event.close is None:
             return
         self.kalman_step(event, emit)
+        self.atr_step(event)
         row = pl.DataFrame([event])
         if self.candles.height == 0:
             self.candles = row
@@ -494,6 +505,42 @@ class SealedBarSignalEngine:
             self.emit_signal(
                 event, "OPEN", new_dir, "kalman_flip", velocity, engine="kalman"
             )
+
+    def atr_step(self, event: CandleEvent) -> None:
+        """Add one sealed regular-hours bar's true range to the candle ATR.
+
+        The first bar of a session measures high to low only, so the overnight
+        gap never enters; later bars also reach back to the prior close.
+        After-hours bars are flat placeholders and are left out. Like the
+        Kalman, each bar counts once however often it is presented."""
+        bar_time = as_utc(event.time)
+        if self.atr_last_time is not None and bar_time <= self.atr_last_time:
+            return
+        if event.high is None or event.low is None or event.close is None:
+            return
+        bar_et = bar_time.astimezone(ET_TZ)
+        if not (MARKET_OPEN <= bar_et.time() < MARKET_CLOSE):
+            return
+        high, low = float(event.high), float(event.low)
+        prior = self.atr_prior_close
+        new_session = (
+            self.atr_last_time is None
+            or self.atr_last_time.astimezone(ET_TZ).date() != bar_et.date()
+        )
+        if prior is None or new_session:
+            true_range = high - low
+        else:
+            true_range = max(high - low, abs(high - prior), abs(low - prior))
+        self.true_ranges.append(true_range)
+        self.atr_last_time = bar_time
+        self.atr_prior_close = float(event.close)
+
+    def candle_atr(self) -> float | None:
+        """Average true range of the last ATR_BARS sealed regular-hours 5m
+        bars, in points; None until that many bars have been seen."""
+        if len(self.true_ranges) < ATR_BARS:
+            return None
+        return sum(self.true_ranges) / ATR_BARS
 
     def emit_signal(
         self,

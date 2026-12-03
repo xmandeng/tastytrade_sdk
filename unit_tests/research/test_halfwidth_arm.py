@@ -78,6 +78,7 @@ def test_grid_is_hull_only_forward_test():
         "w25_5m_m0_kal_p4",
         "w25_5m_m0_kal_prov",
         "w50_5m_m0_kal_prov",
+        "w25_5m_m0_kal_atr1",
     ]
     assert all(v.signal_interval == "5m" for v in variants)
     assert all(v.strike_rule == "atm" for v in variants)

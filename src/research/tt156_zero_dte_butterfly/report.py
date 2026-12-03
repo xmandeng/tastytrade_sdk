@@ -1118,6 +1118,14 @@ def off_strategy_lines(reconstructed: list[dict], settle_spot: float) -> list[st
             f"- Kalman provisional-entry arm (tracked): {cells}; "
             f"{false_starts} false start(s) managed out"
         )
+    stop_arm = [s for s in reconstructed if s["variant"] == "w25_5m_m0_kal_atr1"]
+    if stop_arm:
+        stopped = sum(1 for s in stop_arm if s.get("close_reason") == "atr_stop")
+        lines.append(
+            f"- Kalman 1 ATR stop arm (25-wide, tracked): "
+            f"{usd(cell_all_in(stop_arm, settle_spot))}; "
+            f"{stopped} of {len(stop_arm)} trades stopped"
+        )
     p2 = [s for s in reconstructed if s["variant"] == "w25_5m_m0_kal_p2"]
     p4 = [s for s in reconstructed if s["variant"] == "w25_5m_m0_kal_p4"]
     if p2 or p4:

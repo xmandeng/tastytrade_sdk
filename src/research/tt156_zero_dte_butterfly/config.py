@@ -115,6 +115,13 @@ class VariantConfig:
     # provisional velocity, with the false-start regime until the seal
     # confirms (tracked arm, 2026-09-11).
     entry_timing: str = "sealed"
+    # Stop on the open spread, as a multiple of the candle ATR read at entry
+    # (14-bar average true range of sealed regular-hours 5m bars): the spread
+    # is bought back at the first snapshot where spot sits this far against
+    # the entry spot. None = no stop. Tracked arm from 2026-12-03: on the 108
+    # recorded sessions a 1.0 stop took the primary from $18,974 to $22,527,
+    # and anything tighter than about 0.5 lost by cutting off butterflies.
+    adverse_stop_atr: float | None = None
 
     @property
     def signal_symbol(self) -> str:
@@ -225,6 +232,17 @@ def default_variants() -> list[VariantConfig]:
             completion_margin=0.0,
             signal_source="kalman",
             entry_timing="provisional",
+        ),
+        # Tracked stop arm: the primary 25-wide Kalman spread, bought back
+        # once spot is one candle ATR against the entry. Scored beside the
+        # primary every session; the primary rule itself has no stop.
+        VariantConfig(
+            name="w25_5m_m0_kal_atr1",
+            width=25.0,
+            signal_interval="5m",
+            completion_margin=0.0,
+            signal_source="kalman",
+            adverse_stop_atr=1.0,
         ),
     ]
 
