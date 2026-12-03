@@ -20,7 +20,7 @@ Data home: `research_data/TT-156/` (per-day `events.jsonl` ledger,
   *either* family — kalman or hull. The hull flip is a deliberate kill-switch
   backstop for errant/wrong-direction spreads. No stop-loss on the primary
   arms: the flip exit is the stop. A stop at one candle ATR against the
-  entry is tracked beside the primary since 2026-12-03 (see the tracked
+  entry is tracked beside the primary (approved 2026-12-02; see the tracked
   stop arm below and the 2026-12-02 finding).
 - **Completion:** when total credit ≥ width, buy the counter vertical —
   lossless iron fly; hold tents to settlement. Forced close of
@@ -47,7 +47,7 @@ Data home: `research_data/TT-156/` (per-day `events.jsonl` ledger,
   that seals without flipping exposes a false start that leaves at the
   first scratch or 30 minutes after that seal. Confirmed launches trade
   under production rules. See the 2026-09-10 finding.
-- **Tracked stop arm (since 2026-12-03, TT-200):** `w25_5m_m0_kal_atr1`
+- **Tracked stop arm (approved 2026-12-02, TT-200):** `w25_5m_m0_kal_atr1`
   is the primary 25-wide arm with one extra exit: the open spread is bought
   back at the first 15-second snapshot where spot sits one candle ATR
   against the entry spot (reason `atr_stop`). The ATR is the 14-bar average
@@ -218,7 +218,7 @@ recorded data for (2026-12-02: "Nothing stays true that long"). The arm is
 scored on new sessions from here.
 
 **Decision.** Primary rule unchanged. `w25_5m_m0_kal_atr1` is tracked
-beside it from the 2026-12-03 session; the daily report carries it as one
+beside it from the first session after merge; the daily report carries it as one
 line with its stop count. Research rigs and outputs:
 `research_data/TT-156/strategy_review_20261123/atr_stop_20261202/`.
 

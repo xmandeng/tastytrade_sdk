@@ -118,7 +118,7 @@ class VariantConfig:
     # Stop on the open spread, as a multiple of the candle ATR read at entry
     # (14-bar average true range of sealed regular-hours 5m bars): the spread
     # is bought back at the first snapshot where spot sits this far against
-    # the entry spot. None = no stop. Tracked arm from 2026-12-03: on the 108
+    # the entry spot. None = no stop. Tracked arm approved 2026-12-02: on the 108
     # recorded sessions a 1.0 stop took the primary from $18,974 to $22,527,
     # and anything tighter than about 0.5 lost by cutting off butterflies.
     adverse_stop_atr: float | None = None
