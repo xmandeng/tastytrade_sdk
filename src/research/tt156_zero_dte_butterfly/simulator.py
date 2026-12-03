@@ -9,7 +9,9 @@ so that total credit >= width + margin, open it. The resulting iron
 butterfly has locked worst-case P&L = total credit - width >= margin.
 
 Exit when incomplete: opposing CLOSE signal from the engine, or forced
-close at 15:45 ET. Completed butterflies are held to 16:00 settlement.
+close at 15:45 ET. Completed butterflies are held to 16:00 settlement. A
+variant with ``adverse_stop_atr`` also exits once spot is that multiple of
+the entry ATR against the entry spot.
 
 All fills are at mid-price. P&L is in SPX points (×100 = dollars/contract).
 """
@@ -94,6 +96,9 @@ class Structure:
     entry_timing: str = "sealed"
     confirmed_at: str | None = None
     exposed_at: str | None = None
+    # Candle ATR at entry (points); only stop arms record it, and their stop
+    # distance stays fixed at this reading for the life of the spread.
+    entry_atr: float | None = None
 
 
 def leg_mid(quote: dict[str, float | None] | None) -> float | None:
@@ -253,6 +258,7 @@ class ButterflySimulator:
         signals: list[TradeSignal],
         gate_ctx: dict[str, float | None] | None = None,
         regime_state: dict[str, float | None] | None = None,
+        candle_atr: float | None = None,
     ) -> None:
         ts_et = ts.astimezone(ET)
         for variant in self.variants:
@@ -262,7 +268,14 @@ class ButterflySimulator:
                     if signal.trigger != "kalman_provisional":
                         self.confirm_provisional(variant, signal.direction, ts)
                     self.try_enter(
-                        variant, ts, spot, quotes, signal, gate_ctx, regime_state
+                        variant,
+                        ts,
+                        spot,
+                        quotes,
+                        signal,
+                        gate_ctx,
+                        regime_state,
+                        candle_atr,
                     )
                 elif signal.signal_type == "CLOSE":
                     self.close_incomplete(
@@ -280,6 +293,9 @@ class ButterflySimulator:
 
             if ts_et.time() <= LAST_COMPLETION:
                 self.try_complete(variant, ts, spot, quotes, regime_state)
+
+            if variant.adverse_stop_atr is not None:
+                self.stop_adverse(variant, ts, spot, quotes)
 
             if ts_et.time() >= FORCED_CLOSE:
                 for structure in self.live_incomplete(variant.name):
@@ -340,6 +356,31 @@ class ButterflySimulator:
                 continue
             self.close_structure(s, ts, quotes, reason)
 
+    def stop_adverse(
+        self, variant: VariantConfig, ts: datetime, spot: float, quotes: Quotes
+    ) -> None:
+        """Buy back every open spread whose spot has moved the variant's
+        multiple of the entry ATR against the entry spot. Runs after the
+        completion check, so a butterfly that forms on this snapshot is kept.
+        A snapshot without usable quotes for the spread leaves it open and
+        the next snapshot tries again."""
+        if variant.adverse_stop_atr is None:
+            return
+        for s in self.live_incomplete(variant.name):
+            if s.entry_atr is None:
+                continue
+            against = (
+                s.entry_spot - spot if s.direction == "BULLISH" else spot - s.entry_spot
+            )
+            if against < variant.adverse_stop_atr * s.entry_atr:
+                continue
+            if (
+                self.entry_legs_for(s.direction, s.short_strike, s.width, quotes)
+                is None
+            ):
+                continue
+            self.close_structure(s, ts, quotes, "atr_stop")
+
     def entry_legs_for(
         self, direction: str, strike: float, width: float, quotes: Quotes
     ) -> tuple[float, list[LegFill]] | None:
@@ -373,8 +414,19 @@ class ButterflySimulator:
         signal: TradeSignal,
         gate_ctx: dict[str, float | None] | None = None,
         regime_state: dict[str, float | None] | None = None,
+        candle_atr: float | None = None,
     ) -> None:
         if self.live_incomplete(variant.name, signal.direction):
+            return
+        if variant.adverse_stop_atr is not None and candle_atr is None:
+            # A stop arm cannot size its stop without the ATR, and a spread
+            # entered without one would silently trade as the primary.
+            self.skipped_entries += 1
+            logger.warning(
+                "Skipped entry %s %s — no candle ATR to size the stop",
+                variant.name,
+                signal.direction,
+            )
             return
         ctx = gate_ctx or {}
         bucket = gate_bucket(ctx.get("hist_5m"), ctx.get("slope_5m"), signal.direction)
@@ -428,6 +480,7 @@ class ButterflySimulator:
             gate_flip_eta_1m=ctx.get("flip_eta_1m"),
             regime_drive_entry=(regime_state or {}).get("drive_atr"),
             regime_retrace_entry=(regime_state or {}).get("retrace_frac"),
+            entry_atr=candle_atr if variant.adverse_stop_atr is not None else None,
         )
         self.structures.append(structure)
         self.emit("ENTRY", ts, structure)
