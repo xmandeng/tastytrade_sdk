@@ -37,7 +37,7 @@ ARM_VIEWS: dict[str, dict[str, Any]] = {
     },
     "stop": {
         "variants": ("w25_5m_m0_kal_atr1",),
-        "subtitle": "entry at candle close · 1 ATR stop",
+        "subtitle": "1 ATR stop",
     },
 }
 DEFAULT_ARM = "stop"

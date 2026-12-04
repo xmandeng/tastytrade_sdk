@@ -535,7 +535,7 @@ class TestArmSelection:
         pnl = pnl_summary(DAY)
         assert pnl is not None
         assert pnl["arm"] == "stop"
-        assert pnl["subtitle"] == "entry at candle close · 1 ATR stop"
+        assert pnl["subtitle"] == "1 ATR stop"
         w25, fly = pnl["arms"]
         assert (w25["label"], w25["cycles"], w25["open"]) == ("25-wide", 1, False)
         assert w25["total"] is not None and w25["total"] < 0
