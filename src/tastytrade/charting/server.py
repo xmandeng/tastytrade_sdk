@@ -25,6 +25,7 @@ from influxdb_client import InfluxDBClient
 from tastytrade.charting.feed import ChartFeed
 from tastytrade.charting.indicators import StreamingIndicators
 from tastytrade.charting.trade_markers import (
+    DEFAULT_ARM,
     load_trade_markers,
     pnl_summary,
     resolve_arm,
@@ -235,10 +236,10 @@ class ChartServer:
         symbol: str,
         interval: str,
         chart_date: str | None = None,
-        arm: str = "close",
+        arm: str = DEFAULT_ARM,
     ) -> None:
         """Handle a single chart WebSocket session; ``arm`` picks the trade
-        arm pair the markers and the P&L card show."""
+        view the markers and the P&L card show."""
         config = RedisConfigManager()
 
         influx_url = config.get("INFLUX_DB_URL", "http://localhost:8086")
