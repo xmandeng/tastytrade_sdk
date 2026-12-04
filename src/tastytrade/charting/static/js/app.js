@@ -14,15 +14,18 @@ let connectTimer = null;
 function intervalLabel(intv) { return INTERVALS.find(i => i.value === intv)?.label || intv; }
 function setStatus(state) { document.getElementById('statusDot').className = 'status-dot ' + state; }
 
-// Trade arm pairs the chart can show; the server carries the same registry.
+// Trade views the chart can show; the server carries the same registry and
+// the same default.
 const ARMS = [
   { value: 'early', label: 'EARLY' },
   { value: 'close', label: 'ON CLOSE' },
+  { value: 'stop', label: '1 ATR STOP' },
 ];
+const DEFAULT_ARM = 'stop';
 
 function getParams() {
   const p = new URLSearchParams(window.location.search);
-  const arm = ARMS.some(a => a.value === p.get('arm')) ? p.get('arm') : 'close';
+  const arm = ARMS.some(a => a.value === p.get('arm')) ? p.get('arm') : DEFAULT_ARM;
   return { symbol: p.get('symbol') || 'SPX', interval: p.get('interval') || 'm', date: p.get('date') || '', arm };
 }
 

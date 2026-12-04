@@ -60,7 +60,7 @@ class TestBreakEvens:
 
 class TestLoadTradeMarkers:
     def test_missing_day_and_foreign_symbol_return_empty(self, data_root: Path) -> None:
-        assert load_trade_markers("SPX", DAY) == []
+        assert load_trade_markers("SPX", DAY, arm="close") == []
         write_events(data_root, [entry("w25_5m_m0_kal", 25.0)])
         assert load_trade_markers("NDX", DAY) == []
 
@@ -72,7 +72,7 @@ class TestLoadTradeMarkers:
                 entry("w25_5m_m0_kal", 25.0),
             ],
         )
-        markers = load_trade_markers("SPX", DAY)
+        markers = load_trade_markers("SPX", DAY, arm="close")
         assert len(markers) == 1
         m = markers[0]
         assert m["kind"] == "entry"
@@ -95,7 +95,7 @@ class TestLoadTradeMarkers:
                 entry("w25_5m_m0_kal_ef5", 25.0),
             ],
         )
-        assert load_trade_markers("SPX", DAY) == []
+        assert load_trade_markers("SPX", DAY, arm="close") == []
 
     def test_flip_yields_close_and_entry_with_own_numbers(
         self, data_root: Path
@@ -122,7 +122,7 @@ class TestLoadTradeMarkers:
                 second,
             ],
         )
-        markers = load_trade_markers("SPX", DAY)
+        markers = load_trade_markers("SPX", DAY, arm="close")
         assert [(m["kind"], m["n"]) for m in markers] == [
             ("entry", 1),
             ("close", 1),
@@ -151,7 +151,7 @@ class TestLoadTradeMarkers:
                 },
             ],
         )
-        markers = load_trade_markers("SPX", DAY)
+        markers = load_trade_markers("SPX", DAY, arm="close")
         assert markers[-1]["kind"] == "close"
         assert markers[-1]["reason"] == "forced EOD"
 
@@ -172,7 +172,7 @@ class TestLoadTradeMarkers:
                 },
             ],
         )
-        markers = load_trade_markers("SPX", DAY)
+        markers = load_trade_markers("SPX", DAY, arm="close")
         assert [m["kind"] for m in markers] == ["entry", "fly"]
         fly = markers[1]
         assert fly["n"] == 1
@@ -197,7 +197,7 @@ class TestLoadTradeMarkers:
                 },
             ],
         )
-        fly = load_trade_markers("SPX", DAY)[1]
+        fly = load_trade_markers("SPX", DAY, arm="close")[1]
         assert fly["lossless"] is True
         assert fly["breakEvens"] == [7675, 7725]
 
@@ -218,7 +218,7 @@ class TestLoadTradeMarkers:
                 },
             ],
         )
-        markers = load_trade_markers("SPX", DAY)
+        markers = load_trade_markers("SPX", DAY, arm="close")
         # Sorted by time: the 14:00 fly precedes the 15:03 entry but keeps
         # the number after every vertical structure.
         assert [(m["kind"], m["n"]) for m in markers] == [("eod_fly", 2), ("entry", 1)]
@@ -233,7 +233,7 @@ class TestLoadTradeMarkers:
         day_dir = data_root / DAY.isoformat()
         day_dir.mkdir(parents=True)
         (day_dir / "events.jsonl").write_text("{not json\n")
-        assert load_trade_markers("SPX", DAY) == []
+        assert load_trade_markers("SPX", DAY, arm="close") == []
 
 
 class TestPnlSummary:
@@ -242,7 +242,7 @@ class TestPnlSummary:
     def test_missing_day_returns_none(self, data_root: Path) -> None:
         from tastytrade.charting.trade_markers import pnl_summary
 
-        assert pnl_summary(DAY) is None
+        assert pnl_summary(DAY, "close") is None
 
     def test_session_without_trades_yet_shows_empty_card(self, data_root: Path) -> None:
         from tastytrade.charting.trade_markers import pnl_summary
@@ -250,7 +250,7 @@ class TestPnlSummary:
         # the collector has created the day directory (market open) but no
         # structure has opened, so there is no events file yet
         (data_root / DAY.isoformat()).mkdir(parents=True)
-        pnl = pnl_summary(DAY)
+        pnl = pnl_summary(DAY, "close")
         assert pnl is not None and pnl["settled"] is False
         assert [a["label"] for a in pnl["arms"]] == ["25-wide", "50-wide", "EOD fly"]
         for arm in pnl["arms"]:
@@ -295,7 +295,7 @@ class TestPnlSummary:
                 },
             ],
         )
-        pnl = pnl_summary(DAY)
+        pnl = pnl_summary(DAY, "close")
         assert pnl is not None and pnl["settled"] is True
         w25, w50, _fly = pnl["arms"]
         assert (w25["label"], w25["cycles"], w25["tents"]) == ("25-wide", 1, 1)
@@ -328,7 +328,7 @@ class TestPnlSummary:
             "status": "COMPLETED",
         }
         write_events(data_root, [first, completed, second])
-        pnl = pnl_summary(DAY)
+        pnl = pnl_summary(DAY, "close")
         assert pnl is not None
         assert pnl["arms"][0]["margin"] == 1700  # 25 − 8, the second vertical
 
@@ -337,7 +337,7 @@ class TestPnlSummary:
 
         shutil.rmtree(data_root / DAY.isoformat())
         write_events(data_root, [first, second])
-        pnl = pnl_summary(DAY)
+        pnl = pnl_summary(DAY, "close")
         assert pnl is not None
         assert pnl["arms"][0]["margin"] == 3200  # (25 − 10) + (25 − 8)
 
@@ -361,7 +361,7 @@ class TestPnlSummary:
                 }
             ],
         )
-        pnl = pnl_summary(DAY)
+        pnl = pnl_summary(DAY, "close")
         assert pnl is not None and pnl["settled"] is False
         w25 = pnl["arms"][0]
         assert w25["open"] is True
@@ -394,7 +394,7 @@ class TestPnlSummary:
                 }
             ],
         )
-        pnl = pnl_summary(DAY)
+        pnl = pnl_summary(DAY, "close")
         assert pnl is not None
         fly = pnl["arms"][2]
         assert fly["label"] == "EOD fly"
@@ -406,15 +406,15 @@ class TestPnlSummary:
         from tastytrade.charting.trade_markers import pnl_summary
 
         write_events(data_root, [entry("w25_5m_m0_kal", 25.0)])
-        pnl = pnl_summary(DAY)
+        pnl = pnl_summary(DAY, "close")
         assert pnl is not None
         fly = pnl["arms"][2]
         assert fly["total"] is None and fly["open"] is False and fly["cycles"] == 0
 
 
 class TestArmSelection:
-    """The chart shows one arm pair at a time; the early-entry pair is a
-    tracked alternative the toolbar switches to."""
+    """The chart shows one view at a time. It opens on the 1 ATR stop arm;
+    the toolbar switches to the entry-at-close pair or the early-entry pair."""
 
     def early_pair_day(self, root: Path) -> None:
         write_events(
@@ -441,9 +441,30 @@ class TestArmSelection:
             ],
         )
 
-    def test_default_pair_ignores_the_early_arm(self, data_root: Path) -> None:
+    def stop_day(self, root: Path) -> None:
+        """The primary pair still open, and the stop arm's same entry closed
+        by its stop fifteen minutes later."""
+        write_events(
+            root,
+            [
+                entry("w25_5m_m0_kal", 25.0),
+                entry("w50_5m_m0_kal", 50.0),
+                entry("w25_5m_m0_kal_atr1", 25.0, entry_atr=8.0),
+                {
+                    **entry("w25_5m_m0_kal_atr1", 25.0, entry_atr=8.0),
+                    "event": "CLOSE",
+                    "closed_at": "2026-08-18T15:18:35-04:00",
+                    "close_reason": "atr_stop",
+                    "close_cost": 14.5,
+                    "status": "CLOSED",
+                    "pnl_points": -2.5,
+                },
+            ],
+        )
+
+    def test_close_pair_ignores_the_early_arm(self, data_root: Path) -> None:
         self.early_pair_day(data_root)
-        markers = load_trade_markers("SPX", DAY)
+        markers = load_trade_markers("SPX", DAY, arm="close")
         assert [m["kind"] for m in markers] == ["entry"]
         assert [leg["arm"] for leg in markers[0]["legs"]] == ["w25", "w50"]
 
@@ -459,19 +480,17 @@ class TestArmSelection:
         close = load_trade_markers("SPX", DAY, arm="early")[1]
         assert close["reason"] == "false start · time stop"
 
-    def test_unknown_arm_falls_back_to_the_production_pair(
-        self, data_root: Path
-    ) -> None:
+    def test_unknown_arm_falls_back_to_the_default_view(self, data_root: Path) -> None:
         from tastytrade.charting.trade_markers import pnl_summary, resolve_arm
 
-        assert resolve_arm(None) == "close"
-        assert resolve_arm("bogus") == "close"
-        self.early_pair_day(data_root)
+        assert resolve_arm(None) == "stop"
+        assert resolve_arm("bogus") == "stop"
+        self.stop_day(data_root)
         assert load_trade_markers("SPX", DAY, arm="bogus") == load_trade_markers(
-            "SPX", DAY
+            "SPX", DAY, arm="stop"
         )
         pnl = pnl_summary(DAY, "bogus")
-        assert pnl is not None and pnl["arm"] == "close"
+        assert pnl is not None and pnl["arm"] == "stop"
 
     def test_pnl_card_carries_the_pair_and_its_subtitle(self, data_root: Path) -> None:
         from tastytrade.charting.trade_markers import pnl_summary
@@ -484,6 +503,40 @@ class TestArmSelection:
         assert (w25["label"], w25["cycles"]) == ("25-wide", 1)
         assert (w50["label"], w50["cycles"]) == ("50-wide", 0)
         assert fly["label"] == "EOD fly"
-        base = pnl_summary(DAY)
+        base = pnl_summary(DAY, "close")
         assert base is not None and base["subtitle"] == "entry at candle close"
         assert base["arms"][0]["cycles"] == 0
+
+    def test_stop_view_draws_the_stop_arm_alone(self, data_root: Path) -> None:
+        self.stop_day(data_root)
+        markers = load_trade_markers("SPX", DAY, arm="stop")
+        assert [m["kind"] for m in markers] == ["entry", "close"]
+        assert [leg["arm"] for leg in markers[0]["legs"]] == ["w25"]
+        assert markers[1]["time"] == epoch("2026-08-18T15:18:35-04:00")
+        assert markers[1]["n"] == markers[0]["n"]
+
+    def test_stopped_trade_reads_as_one_atr_stop(self, data_root: Path) -> None:
+        self.stop_day(data_root)
+        close = load_trade_markers("SPX", DAY, arm="stop")[1]
+        assert close["reason"] == "1 ATR stop"
+        leg = close["legs"][0]
+        assert (leg["credit"], leg["cost"]) == (22.0, 14.5)
+
+    def test_close_pair_leaves_the_stop_arm_out(self, data_root: Path) -> None:
+        self.stop_day(data_root)
+        markers = load_trade_markers("SPX", DAY, arm="close")
+        assert [m["kind"] for m in markers] == ["entry"]
+        assert [leg["arm"] for leg in markers[0]["legs"]] == ["w25", "w50"]
+
+    def test_pnl_card_for_the_stop_arm(self, data_root: Path) -> None:
+        from tastytrade.charting.trade_markers import pnl_summary
+
+        self.stop_day(data_root)
+        pnl = pnl_summary(DAY)
+        assert pnl is not None
+        assert pnl["arm"] == "stop"
+        assert pnl["subtitle"] == "entry at candle close · 1 ATR stop"
+        w25, fly = pnl["arms"]
+        assert (w25["label"], w25["cycles"], w25["open"]) == ("25-wide", 1, False)
+        assert w25["total"] is not None and w25["total"] < 0
+        assert fly["label"] == "EOD fly"
