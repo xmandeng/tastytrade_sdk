@@ -465,7 +465,7 @@ class ChartServer:
         symbol: str,
         interval: str,
         target_date: date_type,
-        arm: str = "close",
+        arm: str = DEFAULT_ARM,
     ) -> None:
         """Subscribe to Redis and stream deltas to the WebSocket client.
 

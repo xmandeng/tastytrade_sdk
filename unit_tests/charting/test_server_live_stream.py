@@ -19,6 +19,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from tastytrade.charting.feed import ChartFeed
 from tastytrade.charting.indicators import StreamingIndicators
 from tastytrade.charting.server import ChartServer
+from tastytrade.charting.trade_markers import DEFAULT_ARM
 
 # A date with no research ledger, so the per-period P&L refresh is a no-op.
 NO_LEDGER_DAY = date(2020, 1, 1)
@@ -91,3 +92,23 @@ async def test_deltas_sent_for_each_candle() -> None:
     )
 
     assert send_text.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_stream_without_a_named_view_refreshes_the_default_view(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+
+    def record_view(day: date, arm: str) -> None:
+        asked.append(arm)
+
+    monkeypatch.setattr("tastytrade.charting.server.pnl_summary", record_view)
+    ws, feed = live_stream_args(AsyncMock())
+    server = ChartServer.__new__(ChartServer)
+
+    await server.stream_live_updates(
+        ws, feed, StreamingIndicators(), "SPX", "5m", NO_LEDGER_DAY
+    )
+
+    assert asked == [DEFAULT_ARM]
