@@ -20,10 +20,12 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 MARKER_SYMBOL = "SPX"
-# The chart shows one arm pair at a time (25-wide and 50-wide of the same
-# entry rule), chosen by the toolbar's ON CLOSE / EARLY control and carried
-# in the page URL. The early-fly sibling stays off the chart: it would only
-# duplicate every row.
+# The chart shows one view at a time, chosen by the toolbar's EARLY /
+# ON CLOSE / 1 ATR STOP control and carried in the page URL. ON CLOSE and
+# EARLY are pairs (25-wide and 50-wide of the same entry rule); the stop view
+# is the 25-wide entered at the candle close and closed once SPX has moved one
+# candle ATR against it, and it has no 50-wide sibling. The early-fly sibling
+# stays off the chart: it would only duplicate every row.
 ARM_PAIRS: dict[str, dict[str, Any]] = {
     "close": {
         "variants": ("w25_5m_m0_kal", "w50_5m_m0_kal"),
@@ -33,13 +35,18 @@ ARM_PAIRS: dict[str, dict[str, Any]] = {
         "variants": ("w25_5m_m0_kal_prov", "w50_5m_m0_kal_prov"),
         "subtitle": "early entry",
     },
+    "stop": {
+        "variants": ("w25_5m_m0_kal_atr1",),
+        "subtitle": "entry at candle close · 1 ATR stop",
+    },
 }
-DEFAULT_ARM = "close"
+DEFAULT_ARM = "stop"
 ARM_NAMES = {
     "w25_5m_m0_kal": "w25",
     "w50_5m_m0_kal": "w50",
     "w25_5m_m0_kal_prov": "w25",
     "w50_5m_m0_kal_prov": "w50",
+    "w25_5m_m0_kal_atr1": "w25",
 }
 PNL_LABELS = {"w25": "25-wide", "w50": "50-wide"}
 EOD_FLY_VARIANT = "pinfly25_all"
@@ -47,6 +54,7 @@ CLOSE_REASONS = {
     "signal_kalman": "kalman flip",
     "signal_hull": "hull flip",
     "forced_eod": "forced EOD",
+    "atr_stop": "1 ATR stop",
     "false_start_scratch": "false start · scratch",
     "false_start_clock": "false start · time stop",
     "false_start_stop": "false start · stop",
@@ -55,8 +63,8 @@ CLOSE_REASONS = {
 
 
 def resolve_arm(arm: str | None) -> str:
-    """The arm pair a request names, or the production pair when it names
-    none or one the chart does not carry."""
+    """The view a request names, or the default view when it names none or
+    one the chart does not carry."""
     return arm if arm in ARM_PAIRS else DEFAULT_ARM
 
 
