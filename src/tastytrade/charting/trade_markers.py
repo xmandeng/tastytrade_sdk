@@ -26,7 +26,7 @@ MARKER_SYMBOL = "SPX"
 # is the 25-wide entered at the candle close and closed once SPX has moved one
 # candle ATR against it, and it has no 50-wide sibling. The early-fly sibling
 # stays off the chart: it would only duplicate every row.
-ARM_PAIRS: dict[str, dict[str, Any]] = {
+ARM_VIEWS: dict[str, dict[str, Any]] = {
     "close": {
         "variants": ("w25_5m_m0_kal", "w50_5m_m0_kal"),
         "subtitle": "entry at candle close",
@@ -65,11 +65,11 @@ CLOSE_REASONS = {
 def resolve_arm(arm: str | None) -> str:
     """The view a request names, or the default view when it names none or
     one the chart does not carry."""
-    return arm if arm in ARM_PAIRS else DEFAULT_ARM
+    return arm if arm in ARM_VIEWS else DEFAULT_ARM
 
 
 def arm_variants(arm: str) -> tuple[str, ...]:
-    return tuple(ARM_PAIRS[resolve_arm(arm)]["variants"])
+    return tuple(ARM_VIEWS[resolve_arm(arm)]["variants"])
 
 
 DATA_DIR_ENV = "TT156_DATA_DIR"
@@ -167,8 +167,8 @@ def latest_structures(events: list[dict]) -> list[dict]:
 
 
 def pnl_summary(chart_date: date_type, arm: str = DEFAULT_ARM) -> dict[str, Any] | None:
-    """Per-arm day P&L for the chart's floating tracker card, for the arm
-    pair ``arm`` names (see ``ARM_PAIRS``) plus the EOD fly.
+    """Per-arm day P&L for the chart's floating tracker card, for the view
+    ``arm`` names (see ``ARM_VIEWS``) plus the EOD fly.
 
     Same accounting as REPORT.md (events_only_day / cell_all_in), so the
     card and the nightly report never disagree. Mid-session (no settlement
@@ -253,7 +253,7 @@ def pnl_summary(chart_date: date_type, arm: str = DEFAULT_ARM) -> dict[str, Any]
         "arms": arms,
         "settled": settle is not None,
         "arm": arm,
-        "subtitle": ARM_PAIRS[arm]["subtitle"],
+        "subtitle": ARM_VIEWS[arm]["subtitle"],
     }
 
 
@@ -277,7 +277,7 @@ def load_trade_markers(
     symbol: str, chart_date: date_type, arm: str = DEFAULT_ARM
 ) -> list[dict[str, Any]]:
     """Marker dicts (UTC-epoch times) for one chart day, oldest first, for
-    the arm pair ``arm`` names (see ``ARM_PAIRS``) plus the EOD fly.
+    the view ``arm`` names (see ``ARM_VIEWS``) plus the EOD fly.
 
     One marker per order event, numbered per structure (``n``) so an entry
     and its close share a number:
